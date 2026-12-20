@@ -1,0 +1,7 @@
+.loop-logs/
+.loop-commit-msg
+HELP_REQUEST.md
+GUIDANCE.md
+.DS_Store
+*.xpi
+*.zip
