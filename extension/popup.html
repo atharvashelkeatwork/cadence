@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark light">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>remote-media-bridge</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+      /* Light Paper (default) */
+      --canvas: #FDFCFC;
+      --surface: #F4F2F2;
+      --elevated: #EAE7E7;
+      --ink: #201D1D;
+      --secondary: #656363;
+      --hairline: #E2DFDF;
+      --active: #1E8E3E;
+      --warn: #D97706;
+      --offline: #D93025;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        /* Dark TUI */
+        --canvas: #181616;
+        --surface: #201D1D;
+        --elevated: #2A2626;
+        --ink: #FDFCFC;
+        --secondary: #9A9898;
+        --hairline: #343030;
+        --active: #30D158;
+        --warn: #FF9F0A;
+        --offline: #FF453A;
+      }
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      width: 340px;
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+
+    ::selection {
+      background: var(--active);
+      color: var(--canvas);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .wordmark {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .conn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      letter-spacing: .08em;
+      color: var(--secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--offline);
+    }
+
+    .conn[data-online="true"] {
+      color: var(--ink);
+    }
+
+    .conn[data-online="true"] .dot {
+      background: var(--active);
+    }
+
+    main {
+      display: grid;
+      gap: 14px;
+      padding: 14px;
+    }
+
+    .block {
+      display: grid;
+      gap: 7px;
+    }
+
+    .field-label,
+    .eyebrow {
+      margin: 0;
+      font-size: 10px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--secondary);
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+
+    #topic {
+      flex: 1;
+      min-width: 0;
+      font: inherit;
+      font-size: 12px;
+      color: var(--ink);
+      background: var(--canvas);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      padding: 8px 10px;
+      transition: border-color .15s ease;
+    }
+
+    #topic:hover,
+    #topic:focus {
+      border-color: var(--secondary);
+    }
+
+    #topic::placeholder {
+      color: var(--secondary);
+      opacity: .7;
+    }
+
+    .icon-btn {
+      flex: none;
+      width: 38px;
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+      background: var(--elevated);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color .15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--secondary);
+    }
+
+    .icon-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .state {
+      gap: 4px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+    }
+
+    .state-title {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .state-meta {
+      margin: 0;
+      font-size: 11px;
+      color: var(--secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      font: inherit;
+      font-size: 12px;
+      letter-spacing: .04em;
+      color: var(--ink);
+      background: var(--elevated);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      padding: 9px 12px;
+      cursor: pointer;
+      transition: border-color .15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--secondary);
+    }
+
+    .btn svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .hint {
+      margin: 0;
+      font-size: 11px;
+      color: var(--secondary);
+      overflow-wrap: anywhere;
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--active);
+      outline-offset: 2px;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 12px;
+      transform: translate(-50%, 8px);
+      padding: 6px 12px;
+      font-size: 11px;
+      white-space: nowrap;
+      color: var(--ink);
+      background: var(--elevated);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .15s ease, transform .15s ease;
+      z-index: 10;
+    }
+
+    .toast[data-show="true"] {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <span class="wordmark">remote-media-bridge</span>
+    <span class="conn" id="conn" data-online="false" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="connLabel">OFFLINE</span>
+    </span>
+  </header>
+
+  <main>
+    <section class="block" aria-label="Topic configuration">
+      <label class="field-label" for="topic">secret topic</label>
+      <div class="row">
+        <input id="topic" type="text" inputmode="text" autocomplete="off" autocapitalize="off"
+               spellcheck="false" maxlength="64" placeholder="rmb-...">
+        <button class="icon-btn" id="generateBtn" type="button"
+                title="Generate a random secret topic" aria-label="Generate a random secret topic">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="4" width="16" height="16" rx="3"/>
+            <circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/>
+            <circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none"/>
+            <circle cx="9" cy="15" r="1.2" fill="currentColor" stroke="none"/>
+            <circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+      </div>
+      <p class="hint" id="topicHint" aria-live="polite">Use the same topic on the Work PC remote UI.</p>
+    </section>
+
+    <section class="state block" aria-label="Last reported state">
+      <p class="eyebrow">last state</p>
+      <p class="state-title" id="mediaTitle" aria-live="polite">No media reported yet</p>
+      <p class="state-meta" id="mediaMeta">&ndash;</p>
+    </section>
+
+    <button class="btn" id="copyBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="9" width="11" height="11" rx="2"/>
+        <path d="M5 15V5a2 2 0 0 1 2-2h10"/>
+      </svg>
+      copy remote link
+    </button>
+
+    <p class="hint">Commands travel over ntfy.sh. No account, no backend.</p>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" data-show="false"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
