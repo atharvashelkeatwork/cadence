@@ -1,6 +1,6 @@
 "use strict";
 
-/* remote-media-bridge - Firefox for Android background relay
+/* tether - Firefox for Android background relay
  *
  * Maintains an SSE subscription to https://ntfy.sh/<topic>/sse, forwards
  * COMMAND messages from the Work PC remote UI to the target tab, and relays

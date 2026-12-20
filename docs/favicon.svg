@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="tether">
+  <rect width="64" height="64" rx="12" fill="#141212"/>
+  <path d="M18 18 H46 V26 H36 V46 H28 V26 H18 Z" fill="#F4F3F2"/>
+  <rect x="40" y="38" width="8" height="8" fill="#6E6A6A"/>
+</svg>

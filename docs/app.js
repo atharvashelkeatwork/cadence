@@ -1,6 +1,6 @@
 "use strict";
 
-/* remote-media-bridge - Work PC remote UI
+/* tether - Work PC remote UI
  *
  * Sends COMMAND messages to the Firefox for Android extension and listens
  * for STATE messages, relayed over https://ntfy.sh/<topic> (HTTPS POST + SSE).

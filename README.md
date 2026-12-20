@@ -1,4 +1,6 @@
-# remote-media-bridge
+# tether
+
+`remote firefox playback over https`
 
 Play/pause and live progress for whatever is playing on your phone, controlled from your work PC.
 Zero backend, zero build step, just a static page and a Firefox for Android extension talking
@@ -44,13 +46,15 @@ Every message carries `"from": "remote" | "phone"` so each side can ignore its o
 ## Repository layout
 
 ```
-remote-media-bridge/
+tether/
 ├── docs/                  static remote UI, served by GitHub Pages
 │   ├── index.html
 │   ├── style.css
-│   └── app.js
+│   ├── app.js
+│   └── favicon.svg
 ├── extension/             Firefox for Android WebExtension
 │   ├── manifest.json
+│   ├── icon.svg
 │   ├── background.js      SSE relay, command routing, state throttling
 │   ├── content.js         reader / speech / media controller
 │   ├── popup.html
@@ -76,7 +80,7 @@ The UI lives in `docs/` and is completely static.
 2. Open **Settings &rarr; Pages**.
 3. Under **Build and deployment**, set **Source** to *Deploy from a branch*.
 4. Pick your branch (usually `main`) and the **`/docs`** folder, then **Save**.
-5. The UI appears at `https://<user>.github.io/remote-media-bridge/` within a minute or two.
+5. The UI appears at `https://<user>.github.io/tether/` within a minute or two.
 
 ### 2. Install the extension on Firefox for Android
 
@@ -87,7 +91,7 @@ The extension is a plain WebExtension - nothing to compile.
 1. Package the extension:
    ```sh
    cd extension
-   zip -r ../remote-media-bridge.xpi .
+   zip -r ../tether.xpi .
    ```
 2. Sign it for self-distribution at <https://addons.mozilla.org/developers/>:
    upload the `.xpi`, choose **On your own**, then download the signed file.
@@ -95,7 +99,7 @@ The extension is a plain WebExtension - nothing to compile.
    (If the browser refuses, enable the debug menu in **Settings &rarr; About Firefox**
    by tapping the logo five times, then install from file.)
 
-The manifest pins the add-on ID `remote-media-bridge@atharvashelkeatwork.github.io`, so later
+The manifest pins the add-on ID `tether@atharvashelkeatwork.github.io`, so later
 signed versions update in place.
 
 **Option B - developer install**

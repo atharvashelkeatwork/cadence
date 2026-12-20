@@ -1,16 +1,24 @@
 {
   "manifest_version": 2,
-  "name": "remote-media-bridge",
+  "name": "tether",
   "version": "0.1.0",
   "description": "Remote play/pause and live progress for the ranobes reader and media on Firefox for Android. Zero backend, relayed over ntfy.sh.",
-  "homepage_url": "https://atharvashelkeatwork.github.io/remote-media-bridge/",
+  "homepage_url": "https://atharvashelkeatwork.github.io/tether/",
+  "icons": {
+    "64": "icon.svg"
+  },
   "browser_specific_settings": {
     "gecko": {
-      "id": "remote-media-bridge@atharvashelkeatwork.github.io",
-      "strict_min_version": "120.0",
+      "id": "tether@atharvashelkeatwork.github.io",
+      "strict_min_version": "140.0",
       "data_collection_permissions": {
-        "required": ["none"]
+        "required": [
+          "none"
+        ]
       }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
     }
   },
   "permissions": [
@@ -21,17 +29,25 @@
   ],
   "content_scripts": [
     {
-      "matches": ["https://ranobes.top/*", "https://*.ranobes.top/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://ranobes.top/*",
+        "https://*.ranobes.top/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ],
   "background": {
-    "scripts": ["background.js"],
+    "scripts": [
+      "background.js"
+    ],
     "persistent": true
   },
   "browser_action": {
-    "default_title": "remote-media-bridge",
+    "default_title": "tether",
+    "default_icon": "icon.svg",
     "default_popup": "popup.html"
   }
 }

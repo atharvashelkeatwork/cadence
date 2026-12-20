@@ -1,7 +1,7 @@
-# AGENTS.md — remote-media-bridge Loop Rules
+# AGENTS.md — tether Loop Rules
 
 ## Mission
-Build `remote-media-bridge`: a zero-backend remote play/pause + progress controller for Firefox on Android (`ranobes.top` `#listen` player + `speechSynthesis` + `<audio>`/`<video>` fallback), controlled over HTTPS/SSE from a static GitHub Pages web UI via `ntfy.sh`.
+Build `tether`: a zero-backend remote play/pause + progress controller for Firefox on Android (`ranobes.top` `#listen` player + `speechSynthesis` + `<audio>`/`<video>` fallback), controlled over HTTPS/SSE from a static GitHub Pages web UI via `ntfy.sh`.
 
 ## Non-Negotiable Invariants
 1. **Zero Backend:** No Node/Python/Docker server. All communication goes over `https://ntfy.sh/<SECRET_TOPIC>` (HTTPS POST + EventSource SSE on port 443 for corporate firewall compatibility).
