@@ -1,418 +1,334 @@
-"use strict";
+(() => {
+  "use strict";
 
-/* tether - Work PC remote UI
- *
- * Sends COMMAND messages to the Firefox for Android extension and listens
- * for STATE messages, relayed over https://ntfy.sh/<topic> (HTTPS POST + SSE).
- * Zero backend, zero build step.
- *
- * Every message carries "from": "remote" | "phone". Both sides ignore their
- * own messages, which prevents the remote UI from reacting to itself.
- */
+  const NTFY_BASE = "https://ntfy.sh";
+  const TOPIC_KEY = "tether-topic";
+  const THEME_KEY = "tether-theme";
+  const ONLINE_WINDOW_MS = 120000;
+  const THEME_CYCLE = ["AUTO", "DARK", "LIGHT"];
 
-const NTFY_BASE = "https://ntfy.sh";
-const TOPIC_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const STORAGE = { topic: "rmb.topic", theme: "rmb.theme" };
-const THEME_CYCLE = ["AUTO", "DARK", "LIGHT"];
+  const PLAY_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M7 5v14l11-7z"/></svg>';
+  const PAUSE_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
 
-const els = {
-  conn: document.getElementById("conn"),
-  connLabel: document.getElementById("connLabel"),
-  themePill: document.getElementById("themePill"),
-  playBtn: document.getElementById("playBtn"),
-  playIcon: document.getElementById("playIcon"),
-  pauseIcon: document.getElementById("pauseIcon"),
-  title: document.getElementById("title"),
-  progressBar: document.getElementById("progressBar"),
-  progressFill: document.getElementById("progressFill"),
-  progressLabel: document.getElementById("progressLabel"),
-  progressPct: document.getElementById("progressPct"),
-  topic: document.getElementById("topic"),
-  copyBtn: document.getElementById("copyBtn"),
-  configHint: document.getElementById("configHint"),
-  toast: document.getElementById("toast"),
-};
+  const el = {
+    connPill: document.getElementById("connPill"),
+    connText: document.getElementById("connText"),
+    themeBtn: document.getElementById("themeBtn"),
+    stateLabel: document.getElementById("stateLabel"),
+    lastSeen: document.getElementById("lastSeen"),
+    toggleBtn: document.getElementById("toggleBtn"),
+    toggleIcon: document.getElementById("toggleIcon"),
+    toggleText: document.getElementById("toggleText"),
+    mediaTitle: document.getElementById("mediaTitle"),
+    progressBar: document.getElementById("progressBar"),
+    progressFill: document.getElementById("progressFill"),
+    progressLabel: document.getElementById("progressLabel"),
+    progressPct: document.getElementById("progressPct"),
+    syncBtn: document.getElementById("syncBtn"),
+    feedback: document.getElementById("feedback"),
+    topicInput: document.getElementById("topicInput"),
+    revealBtn: document.getElementById("revealBtn"),
+    saveBtn: document.getElementById("saveBtn"),
+    copyBtn: document.getElementById("copyBtn")
+  };
 
-const state = {
-  topic: "",
-  online: false,
-  playing: false,
-  progress: 0,
-  progressLabel: "0:00",
-  title: "Nothing playing",
-  lastStateTs: 0,
-};
+  const state = {
+    topic: "",
+    es: null,
+    sseOpen: false,
+    playing: null,
+    title: "",
+    url: "",
+    progress: 0,
+    progressLabel: "—",
+    lastPhoneTs: 0,
+    feedbackTimer: null
+  };
 
-let source = null;
-let retry = 0;
-let retryTimer = null;
-let topicTimer = null;
-let toastTimer = null;
-let themeMode = "AUTO";
-
-/* ------------------------------------------------------------------ */
-/* Theme: Follow System by default, 1-tap AUTO / DARK / LIGHT cycle     */
-/* ------------------------------------------------------------------ */
-
-const media = window.matchMedia("(prefers-color-scheme: dark)");
-
-function loadTheme() {
-  const saved = localStorage.getItem(STORAGE.theme);
-  return THEME_CYCLE.includes(saved) ? saved : "AUTO";
-}
-
-function resolvedTheme() {
-  if (themeMode === "DARK") return "dark";
-  if (themeMode === "LIGHT") return "light";
-  return media.matches ? "dark" : "light";
-}
-
-function applyTheme() {
-  document.documentElement.dataset.theme = resolvedTheme();
-  els.themePill.textContent = themeMode;
-  els.themePill.setAttribute("aria-label", `Theme: ${themeMode}. Tap to change.`);
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) {
-    const canvas = getComputedStyle(document.documentElement).getPropertyValue("--canvas").trim();
-    if (canvas) meta.setAttribute("content", canvas);
+  function showFeedback(text) {
+    el.feedback.textContent = text;
+    if (state.feedbackTimer) clearTimeout(state.feedbackTimer);
+    state.feedbackTimer = setTimeout(() => {
+      el.feedback.textContent = "";
+    }, 2600);
   }
-}
 
-function cycleTheme() {
-  themeMode = THEME_CYCLE[(THEME_CYCLE.indexOf(themeMode) + 1) % THEME_CYCLE.length];
-  localStorage.setItem(STORAGE.theme, themeMode);
-  applyTheme();
-}
-
-/* ------------------------------------------------------------------ */
-/* Topic: localStorage + #topic= URL hash support                      */
-/* ------------------------------------------------------------------ */
-
-function normalizeTopic(value) {
-  return (value || "").trim();
-}
-
-function topicIsValid(topic) {
-  return TOPIC_RE.test(topic);
-}
-
-function readHashTopic() {
-  const raw = location.hash.replace(/^#/, "");
-  if (!raw) return "";
-  return normalizeTopic(new URLSearchParams(raw).get("topic"));
-}
-
-function syncHash(topic) {
-  const next = topic ? `#topic=${encodeURIComponent(topic)}` : location.pathname + location.search;
-  if (location.hash === next || (topic === "" && location.hash === "")) return;
-  try {
-    history.replaceState(null, "", next);
-  } catch {
-    /* file:// or sandboxed contexts may refuse; the hash is a convenience only */
+  function sanitizeTopic(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/^https?:\/\/ntfy\.sh\//i, "")
+      .replace(/\/sse\/?$/i, "")
+      .replace(/^\/+|\/+$/g, "")
+      .replace(/[^A-Za-z0-9_-]/g, "");
   }
-}
 
-function updateTopicHint() {
-  if (!state.topic) {
-    els.configHint.textContent =
-      "Set a topic to connect. It stays in this browser and is shared with the Firefox for Android extension.";
-    return;
+  function readTopicFromHash() {
+    const hash = window.location.hash || "";
+    const match = hash.match(/topic=([^&]+)/);
+    return match ? sanitizeTopic(decodeURIComponent(match[1])) : "";
   }
-  if (!topicIsValid(state.topic)) {
-    els.configHint.textContent = "Invalid topic: use 1-64 letters, digits, dashes or underscores.";
-    return;
-  }
-  els.configHint.textContent = `Listening on "${state.topic}" via ntfy.sh. The Firefox for Android extension must use the same topic.`;
-}
 
-function applyTopic(next, { syncInput = true, persist = true, reconnect = true } = {}) {
-  next = normalizeTopic(next);
-  const changed = next !== state.topic;
-  if (syncInput && els.topic.value !== next) els.topic.value = next;
-  if (persist) {
-    if (next) localStorage.setItem(STORAGE.topic, next);
-    else localStorage.removeItem(STORAGE.topic);
+  function formatAgo(ts) {
+    if (!ts) return "no signal";
+    const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diff < 5) return "just now";
+    if (diff < 60) return diff + "s ago";
+    const mins = Math.floor(diff / 60);
+    if (mins < 60) return mins + "m ago";
+    const hrs = Math.floor(mins / 60);
+    return hrs + "h ago";
   }
-  if (changed) {
-    state.lastStateTs = 0;
-    if (reconnect) {
-      setOnline(false);
-      state.playing = false;
-      state.progress = 0;
-      state.progressLabel = "0:00";
-      state.title = "Nothing playing";
+
+  function applyTheme(mode) {
+    const safeMode = THEME_CYCLE.includes(mode) ? mode : "AUTO";
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const resolved = safeMode === "AUTO" ? (prefersDark ? "dark" : "light") : safeMode.toLowerCase();
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.dataset.themeMode = safeMode;
+    el.themeBtn.textContent = safeMode;
+    try {
+      localStorage.setItem(THEME_KEY, safeMode);
+    } catch (_) {}
+  }
+
+  function render() {
+    const hasTopic = Boolean(state.topic);
+    const recentPhone = state.lastPhoneTs > 0 && Date.now() - state.lastPhoneTs < ONLINE_WINDOW_MS;
+
+    if (!hasTopic || !state.sseOpen) {
+      el.connPill.dataset.state = "offline";
+      el.connText.textContent = hasTopic ? "RECONNECTING" : "OFFLINE";
+    } else if (recentPhone) {
+      el.connPill.dataset.state = "online";
+      el.connText.textContent = "ONLINE";
+    } else {
+      el.connPill.dataset.state = "waiting";
+      el.connText.textContent = "WAITING";
+    }
+
+    el.toggleBtn.disabled = !hasTopic;
+    el.syncBtn.disabled = !hasTopic;
+
+    if (state.playing === true) {
+      el.stateLabel.dataset.state = "playing";
+      el.stateLabel.textContent = "[>] PLAYING";
+      el.toggleIcon.innerHTML = PAUSE_SVG;
+      el.toggleText.textContent = "PAUSE";
+    } else if (state.playing === false) {
+      el.stateLabel.dataset.state = "paused";
+      el.stateLabel.textContent = "[||] PAUSED";
+      el.toggleIcon.innerHTML = PLAY_SVG;
+      el.toggleText.textContent = "PLAY";
+    } else {
+      el.stateLabel.dataset.state = "idle";
+      el.stateLabel.textContent = hasTopic ? "[--] SYNCING" : "[--] NO TOPIC";
+      el.toggleIcon.innerHTML = PLAY_SVG;
+      el.toggleText.textContent = "PLAY / PAUSE";
+    }
+
+    el.lastSeen.textContent = formatAgo(state.lastPhoneTs);
+
+    const displayTitle = state.title || (hasTopic ? "waiting for active firefox media tab" : "paste your secret topic below");
+    el.mediaTitle.textContent = displayTitle;
+    if (typeof state.url === "string" && /^https?:\/\//i.test(state.url)) {
+      el.mediaTitle.href = state.url;
+    } else {
+      el.mediaTitle.removeAttribute("href");
+    }
+
+    const pct = Math.max(0, Math.min(100, Math.round(state.progress)));
+    el.progressFill.style.width = pct + "%";
+    el.progressBar.setAttribute("aria-valuenow", String(pct));
+    el.progressPct.textContent = pct + "%";
+    el.progressLabel.textContent = state.progressLabel || "—";
+  }
+
+  async function sendCommand(action) {
+    if (!state.topic) {
+      showFeedback("set a topic first");
+      return;
+    }
+    const payload = {
+      from: "remote",
+      type: "COMMAND",
+      action,
+      ts: Date.now()
+    };
+    try {
+      const res = await fetch(NTFY_BASE + "/" + encodeURIComponent(state.topic), {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      showFeedback("sent " + action.toLowerCase());
+    } catch (err) {
+      showFeedback("send failed: " + (err && err.message ? err.message : "network error"));
+    }
+  }
+
+  function handleToggle() {
+    if (!state.topic) return;
+    if (state.playing !== null) {
+      state.playing = !state.playing;
       render();
     }
-  }
-  state.topic = next;
-  if (persist) syncHash(next);
-  updateTopicHint();
-  if (reconnect && (changed || !source)) connect();
-}
-
-/* ------------------------------------------------------------------ */
-/* ntfy transport: POST commands, SSE for state with auto-reconnect    */
-/* ------------------------------------------------------------------ */
-
-function topicUrl(suffix = "") {
-  return `${NTFY_BASE}/${encodeURIComponent(state.topic)}${suffix}`;
-}
-
-function setOnline(online) {
-  state.online = online;
-  els.conn.dataset.online = String(online);
-  els.connLabel.textContent = online ? "ONLINE" : "OFFLINE";
-}
-
-function teardown() {
-  clearTimeout(retryTimer);
-  retryTimer = null;
-  if (source) {
-    source.close();
-    source = null;
-  }
-}
-
-function scheduleReconnect() {
-  clearTimeout(retryTimer);
-  const delay = Math.min(30000, 1000 * 2 ** retry);
-  retry = Math.min(retry + 1, 5);
-  retryTimer = setTimeout(connect, delay);
-}
-
-function connect() {
-  teardown();
-  if (!topicIsValid(state.topic)) {
-    setOnline(false);
-    return;
+    sendCommand("TOGGLE");
   }
 
-  const next = new EventSource(topicUrl("/sse"));
-  source = next;
-
-  next.onopen = () => {
-    if (source !== next) return;
-    retry = 0;
-    setOnline(true);
-    // Ask the phone for its current state as soon as we are subscribed.
-    sendCommand("STATUS", { silent: true });
-  };
-
-  next.onmessage = (event) => {
-    if (source === next) handleEnvelope(event.data);
-  };
-
-  next.onerror = () => {
-    if (source !== next) return;
-    setOnline(false);
-    next.close();
-    source = null;
-    scheduleReconnect();
-  };
-}
-
-function handleEnvelope(raw) {
-  let envelope;
-  try {
-    envelope = JSON.parse(raw);
-  } catch {
-    return;
-  }
-  if (!envelope || typeof envelope.message !== "string") return;
-
-  let msg;
-  try {
-    msg = JSON.parse(envelope.message);
-  } catch {
-    return;
-  }
-
-  // Self-echo prevention: only trust messages from the phone.
-  if (!msg || msg.from !== "phone" || msg.type !== "STATE") return;
-
-  const ts = Number(msg.ts) || 0;
-  if (ts && ts < state.lastStateTs) return; // stale replay after reconnect
-  if (ts) state.lastStateTs = ts;
-
-  state.playing = Boolean(msg.playing);
-  state.progress = clamp(Number(msg.progress), 0, 100, 0);
-  state.progressLabel =
-    typeof msg.progressLabel === "string" && msg.progressLabel.trim()
-      ? msg.progressLabel.trim()
-      : "0:00";
-  state.title =
-    typeof msg.title === "string" && msg.title.trim() ? msg.title.trim() : "Nothing playing";
-  els.title.title = typeof msg.url === "string" ? msg.url : "";
-
-  render();
-}
-
-async function sendCommand(action, { silent = false } = {}) {
-  if (!topicIsValid(state.topic)) {
-    if (!silent) {
-      els.topic.focus();
-      showToast("Set a valid topic first");
+  function disconnect() {
+    if (state.es) {
+      state.es.close();
+      state.es = null;
     }
-    return false;
+    state.sseOpen = false;
   }
 
-  const body = JSON.stringify({ from: "remote", type: "COMMAND", action, ts: Date.now() });
-  try {
-    const res = await fetch(topicUrl(), { method: "POST", body });
-    if (!res.ok) throw new Error(`ntfy responded ${res.status}`);
-    return true;
-  } catch {
-    if (!silent) showToast("Could not reach ntfy.sh");
-    return false;
-  }
-}
+  function connect(topic) {
+    disconnect();
+    state.topic = sanitizeTopic(topic);
+    el.topicInput.value = state.topic;
+    if (!state.topic) {
+      render();
+      return;
+    }
+    try {
+      localStorage.setItem(TOPIC_KEY, state.topic);
+    } catch (_) {}
 
-/* ------------------------------------------------------------------ */
-/* UI                                                                  */
-/* ------------------------------------------------------------------ */
+    const url = NTFY_BASE + "/" + encodeURIComponent(state.topic) + "/sse";
+    const es = new EventSource(url);
+    state.es = es;
 
-function clamp(value, min, max, fallback = min) {
-  if (!Number.isFinite(value)) return fallback;
-  return Math.min(max, Math.max(min, value));
-}
+    es.onopen = () => {
+      state.sseOpen = true;
+      render();
+      sendCommand("STATUS");
+    };
 
-function render() {
-  const playing = state.playing;
+    es.onmessage = (ev) => {
+      let envelope;
+      try {
+        envelope = JSON.parse(ev.data);
+      } catch {
+        return;
+      }
+      if (!envelope || envelope.event !== "message" || typeof envelope.message !== "string") return;
 
-  els.playBtn.dataset.playing = String(playing);
-  els.playBtn.setAttribute("aria-pressed", String(playing));
-  els.playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
-  els.playIcon.hidden = playing;
-  els.pauseIcon.hidden = !playing;
+      let msg;
+      try {
+        msg = JSON.parse(envelope.message);
+      } catch {
+        return;
+      }
+      if (!msg || msg.from === "remote") return;
+      if (msg.type !== "STATE") return;
 
-  els.title.textContent = state.title;
+      state.lastPhoneTs = Date.now();
+      if (typeof msg.playing === "boolean") state.playing = msg.playing;
+      if (typeof msg.title === "string") state.title = msg.title;
+      if (typeof msg.url === "string") state.url = msg.url;
+      if (typeof msg.progress === "number" && Number.isFinite(msg.progress)) {
+        state.progress = Math.max(0, Math.min(100, msg.progress));
+      }
+      if (typeof msg.progressLabel === "string") state.progressLabel = msg.progressLabel;
+      render();
+    };
 
-  const pct = Math.round(clamp(state.progress, 0, 100, 0));
-  els.progressFill.style.width = `${pct}%`;
-  els.progressBar.setAttribute("aria-valuenow", String(pct));
-  els.progressPct.textContent = `${pct}%`;
-  els.progressLabel.textContent = state.progressLabel;
+    es.onerror = () => {
+      state.sseOpen = false;
+      render();
+    };
 
-  document.documentElement.dataset.playing = String(playing);
-}
-
-function togglePlayback() {
-  if (!topicIsValid(state.topic)) {
-    els.topic.focus();
-    showToast("Set a valid topic first");
-    return;
-  }
-
-  // Optimistic flip: the phone reconciles with the next STATE message.
-  state.playing = !state.playing;
-  render();
-
-  sendCommand(state.playing ? "PLAY" : "PAUSE").then((ok) => {
-    if (ok) return;
-    state.playing = !state.playing;
     render();
-  });
-}
-
-function showToast(text) {
-  els.toast.textContent = text;
-  els.toast.dataset.show = "true";
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    els.toast.dataset.show = "false";
-  }, 1800);
-}
-
-async function copyBookmarkUrl() {
-  const topic = normalizeTopic(els.topic.value) || state.topic;
-  if (!topic) {
-    els.topic.focus();
-    showToast("Set a topic first");
-    return;
   }
 
-  const url = `${location.origin}${location.pathname}#topic=${encodeURIComponent(topic)}`;
-  try {
-    await navigator.clipboard.writeText(url);
-    showToast("Bookmark URL copied");
-  } catch {
-    const area = document.createElement("textarea");
-    area.value = url;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    area.remove();
-    showToast(ok ? "Bookmark URL copied" : "Copy failed");
+  function isEditable(target) {
+    if (!target) return false;
+    const tag = target.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
   }
-}
 
-/* ------------------------------------------------------------------ */
-/* Events                                                              */
-/* ------------------------------------------------------------------ */
-
-function onTopicInput() {
-  clearTimeout(topicTimer);
-  topicTimer = setTimeout(() => {
-    applyTopic(els.topic.value, { syncInput: false });
-  }, 450);
-}
-
-function onTopicKeydown(event) {
-  if (event.key !== "Enter") return;
-  event.preventDefault();
-  clearTimeout(topicTimer);
-  applyTopic(els.topic.value);
-  els.topic.blur();
-}
-
-function onGlobalKeydown(event) {
-  if (event.code !== "Space" && event.key !== " ") return;
-  const target = event.target;
-  if (
-    target instanceof HTMLElement &&
-    target.closest("input, textarea, select, button, a, [contenteditable='true']")
-  ) {
-    return;
-  }
-  event.preventDefault();
-  togglePlayback();
-}
-
-function onHashChange() {
-  const topic = readHashTopic();
-  if (topic && topic !== state.topic) applyTopic(topic);
-}
-
-function init() {
-  themeMode = loadTheme();
-  applyTheme();
-
-  els.themePill.addEventListener("click", cycleTheme);
-  els.playBtn.addEventListener("click", togglePlayback);
-  els.copyBtn.addEventListener("click", copyBookmarkUrl);
-  els.topic.addEventListener("input", onTopicInput);
-  els.topic.addEventListener("keydown", onTopicKeydown);
-  document.addEventListener("keydown", onGlobalKeydown);
-  window.addEventListener("hashchange", onHashChange);
-  window.addEventListener("online", connect);
-
-  media.addEventListener("change", () => {
-    if (themeMode === "AUTO") applyTheme();
+  el.themeBtn.addEventListener("click", () => {
+    const cur = document.documentElement.dataset.themeMode || "AUTO";
+    const next = THEME_CYCLE[(THEME_CYCLE.indexOf(cur) + 1) % THEME_CYCLE.length];
+    applyTheme(next);
   });
 
-  // Reconnect immediately when the tab becomes visible after a long sleep.
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && !source && topicIsValid(state.topic)) {
-      connect();
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if ((document.documentElement.dataset.themeMode || "AUTO") === "AUTO") {
+      applyTheme("AUTO");
     }
   });
 
-  const initial = readHashTopic() || normalizeTopic(localStorage.getItem(STORAGE.topic));
-  applyTopic(initial, { persist: Boolean(initial) });
-  render();
-}
+  el.toggleBtn.addEventListener("click", handleToggle);
+  el.syncBtn.addEventListener("click", () => sendCommand("STATUS"));
 
-init();
+  el.revealBtn.addEventListener("click", () => {
+    const hidden = el.topicInput.type === "password";
+    el.topicInput.type = hidden ? "text" : "password";
+    el.revealBtn.textContent = hidden ? "HIDE" : "SHOW";
+  });
+
+  el.saveBtn.addEventListener("click", () => {
+    const next = sanitizeTopic(el.topicInput.value);
+    if (!next) {
+      showFeedback("enter a valid topic");
+      return;
+    }
+    window.history.replaceState(null, "", "#topic=" + encodeURIComponent(next));
+    connect(next);
+    showFeedback("connected");
+  });
+
+  el.topicInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") el.saveBtn.click();
+  });
+
+  el.copyBtn.addEventListener("click", async () => {
+    const t = sanitizeTopic(el.topicInput.value || state.topic);
+    if (!t) {
+      showFeedback("no topic to copy");
+      return;
+    }
+    const shareUrl = window.location.origin + window.location.pathname + "#topic=" + encodeURIComponent(t);
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showFeedback("copied bookmark link");
+    } catch {
+      const tmp = document.createElement("input");
+      tmp.value = shareUrl;
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand("copy");
+      document.body.removeChild(tmp);
+      showFeedback("copied bookmark link");
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (isEditable(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      handleToggle();
+    } else if (e.key === "r" || e.key === "R") {
+      sendCommand("STATUS");
+    }
+  });
+
+  window.addEventListener("hashchange", () => {
+    const t = readTopicFromHash();
+    if (t && t !== state.topic) connect(t);
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.topic && Date.now() - state.lastPhoneTs > 15000) {
+      sendCommand("STATUS");
+    }
+  });
+
+  setInterval(render, 5000);
+
+  applyTheme(localStorage.getItem(THEME_KEY) || "AUTO");
+  const initialTopic = readTopicFromHash() || sanitizeTopic(localStorage.getItem(TOPIC_KEY) || "");
+  connect(initialTopic);
+})();

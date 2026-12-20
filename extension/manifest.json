@@ -5,7 +5,9 @@
   "description": "Remote play/pause and live progress for the ranobes reader and media on Firefox for Android. Zero backend, relayed over ntfy.sh.",
   "homepage_url": "https://atharvashelkeatwork.github.io/tether/",
   "icons": {
-    "64": "icon.svg"
+    "48": "icon.svg",
+    "96": "icon.svg",
+    "128": "icon.svg"
   },
   "browser_specific_settings": {
     "gecko": {
