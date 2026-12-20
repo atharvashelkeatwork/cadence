@@ -1,6 +1,6 @@
 "use strict";
 
-/* tether - Firefox for Android content script
+/* cadence - Firefox for Android content script
  *
  * Runs on ranobes.top (and any media page the manifest matches) and owns the
  * actual playback control:

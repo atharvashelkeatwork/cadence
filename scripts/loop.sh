@@ -84,8 +84,8 @@ for ((i=1; i<=MAX_BEATS; i++)); do
   if grep -q "^STATUS: COMPLETE" STATE.md; then
     echo "Agent signaled COMPLETE. Running host-side final verification..."
     if ./scripts/verify.sh --final; then
-      commit_beat "chore(release): complete M1-M4 remote-media-bridge"
-      echo "SUCCESS: remote-media-bridge built and verified in $i beats!"
+      commit_beat "chore(release): complete M1-M4 cadence"
+      echo "SUCCESS: cadence built and verified in $i beats!"
       exit 0
     else
       echo "Final verification FAILED. Reverting STATUS to IN_PROGRESS."

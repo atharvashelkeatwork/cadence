@@ -2,8 +2,8 @@
   "use strict";
 
   const NTFY_BASE = "https://ntfy.sh";
-  const TOPIC_KEY = "tether-topic";
-  const THEME_KEY = "tether-theme";
+  const TOPIC_KEY = "cadence-topic";
+  const THEME_KEY = "cadence-theme";
   const ONLINE_WINDOW_MS = 120000;
   const THEME_CYCLE = ["AUTO", "DARK", "LIGHT"];
 

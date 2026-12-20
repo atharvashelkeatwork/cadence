@@ -1,6 +1,6 @@
 "use strict";
 
-/* tether - Firefox for Android background relay
+/* cadence - Firefox for Android background relay
  *
  * Maintains an SSE subscription to https://ntfy.sh/<topic>/sse, forwards
  * COMMAND messages from the Work PC remote UI to the target tab, and relays

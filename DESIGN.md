@@ -1,7 +1,7 @@
-# DESIGN.md — tether Visual Identity & UX Spec
+# DESIGN.md — cadence Visual Identity & UX Spec
 
 ## 1. Brand Identity
-- **Name:** `tether` (strictly lowercase in wordmark, extension name, page title, and README)
+- **Name:** `cadence` (strictly lowercase in wordmark, extension name, page title, and README)
 - **Tagline:** `remote firefox playback over https`
 
 ## 2. Geometric Icon (`extension/icon.svg` & `docs/favicon.svg`)

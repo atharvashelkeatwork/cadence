@@ -1,4 +1,4 @@
-# tether
+# cadence
 
 `remote firefox playback over https`
 
@@ -46,7 +46,7 @@ Every message carries `"from": "remote" | "phone"` so each side can ignore its o
 ## Repository layout
 
 ```
-tether/
+cadence/
 ├── docs/                  static remote UI, served by GitHub Pages
 │   ├── index.html
 │   ├── style.css
@@ -80,7 +80,7 @@ The UI lives in `docs/` and is completely static.
 2. Open **Settings &rarr; Pages**.
 3. Under **Build and deployment**, set **Source** to *Deploy from a branch*.
 4. Pick your branch (usually `main`) and the **`/docs`** folder, then **Save**.
-5. The UI appears at `https://<user>.github.io/tether/` within a minute or two.
+5. The UI appears at `https://<user>.github.io/cadence/` within a minute or two.
 
 ### 2. Install the extension on Firefox for Android
 
@@ -91,7 +91,7 @@ The extension is a plain WebExtension - nothing to compile.
 1. Package the extension:
    ```sh
    cd extension
-   zip -r ../tether.xpi .
+   zip -r ../cadence.xpi .
    ```
 2. Sign it for self-distribution at <https://addons.mozilla.org/developers/>:
    upload the `.xpi`, choose **On your own**, then download the signed file.
@@ -99,7 +99,7 @@ The extension is a plain WebExtension - nothing to compile.
    (If the browser refuses, enable the debug menu in **Settings &rarr; About Firefox**
    by tapping the logo five times, then install from file.)
 
-The manifest pins the add-on ID `tether@atharvashelkeatwork.github.io`, so later
+The manifest pins the add-on ID `cadence@atharvashelkeatwork.github.io`, so later
 signed versions update in place.
 
 **Option B - developer install**

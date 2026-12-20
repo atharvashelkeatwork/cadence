@@ -1,6 +1,6 @@
 "use strict";
 
-/* tether - Firefox for Android popup
+/* cadence - Firefox for Android popup
  *
  * Configures the shared secret topic in browser.storage.local, shows the
  * relay connection status and copies the GitHub Pages remote URL with
@@ -11,7 +11,7 @@ const api = typeof browser !== "undefined" ? browser : chrome;
 
 const STORAGE_KEY = "rmb.topic";
 const TOPIC_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const REMOTE_URL = "https://atharvashelkeatwork.github.io/tether/";
+const REMOTE_URL = "https://atharvashelkeatwork.github.io/cadence/";
 /* 32 unambiguous characters, so byte % length is unbiased. */
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789_";
 const TOPIC_BYTES = 32;

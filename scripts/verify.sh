@@ -8,24 +8,23 @@ for f in docs/*.js extension/*.js; do
   [ -e "$f" ] && node --check "$f" && echo "  [OK] $f"
 done
 
-echo "=== [2/3] Checking Manifest & Rebrand Invariants ==="
-if [ -f "extension/manifest.json" ]; then
-  node -e '
-    const m = JSON.parse(require("fs").readFileSync("extension/manifest.json", "utf8"));
-    const id = m.browser_specific_settings?.gecko?.id;
-    const minD = m.browser_specific_settings?.gecko?.strict_min_version;
-    const minA = m.browser_specific_settings?.gecko_android?.strict_min_version;
-    if (id !== "tether@atharvashelkeatwork.github.io") { console.error("FAIL: gecko.id must be tether@atharvashelkeatwork.github.io, got:", id); process.exit(1); }
-    if (minD !== "140.0" || minA !== "142.0") { console.error("FAIL: strict_min_version must be 140.0 (desktop) and 142.0 (android)"); process.exit(1); }
-    console.log("  [OK] extension/manifest.json (" + id + ", min " + minD + "/" + minA + ")");
-  '
-fi
+echo "=== [2/3] Checking Manifest & Zero-Leftover Rebrand Invariants ==="
+node -e '
+  const m = JSON.parse(require("fs").readFileSync("extension/manifest.json", "utf8"));
+  const id = m.browser_specific_settings?.gecko?.id;
+  const minD = m.browser_specific_settings?.gecko?.strict_min_version;
+  const minA = m.browser_specific_settings?.gecko_android?.strict_min_version;
+  if (id !== "cadence-fx@atharvashelkeatwork.github.io") { console.error("FAIL: unexpected gecko.id:", id); process.exit(1); }
+  if (minD !== "140.0" || minA !== "142.0") { console.error("FAIL: strict_min_version must be 140.0/142.0"); process.exit(1); }
+  console.log("  [OK] extension/manifest.json (" + id + ", min " + minD + "/" + minA + ")");
+'
 
-if grep -rni "remote-media-bridge" docs/ extension/ README.md >/dev/null 2>&1; then
-  echo "FAIL: Legacy 'remote-media-bridge' reference found:"
-  grep -rni "remote-media-bridge" docs/ extension/ README.md | head -20
+if grep -rniE "remote-media-bridge|tether" docs/ extension/ scripts/loop.sh README.md AGENTS.md SPEC.md DESIGN.md STATE.md >/dev/null 2>&1; then
+  echo "FAIL: Legacy brand reference found:"
+  grep -rniE "remote-media-bridge|tether" docs/ extension/ scripts/loop.sh README.md AGENTS.md SPEC.md DESIGN.md STATE.md | head -20
   exit 1
 fi
+echo "  [OK] Zero legacy brand references"
 
 echo "=== [3/3] Final Readiness Checks ==="
 if [ "$FINAL_MODE" = true ]; then
