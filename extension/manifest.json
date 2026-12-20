@@ -19,6 +19,13 @@
     "https://ntfy.sh/*",
     "https://ranobes.top/*"
   ],
+  "content_scripts": [
+    {
+      "matches": ["https://ranobes.top/*", "https://*.ranobes.top/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "background": {
     "scripts": ["background.js"],
     "persistent": true
