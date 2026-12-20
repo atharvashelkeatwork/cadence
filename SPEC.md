@@ -23,3 +23,17 @@
 - Clean OpenCode-style `README.md` with column-aligned pure-ASCII architecture diagram, GitHub Pages `/docs` setup, and Firefox for Android installation steps.
 - MIT `LICENSE` (Copyright 2026 Atharva Shelke).
 - Pass `./scripts/verify.sh --final`.
+
+### M5: Full `tether` Rebrand, SVG Icon & AMO Zero-Warning Polish
+- **Complete Rebrand (Zero `remote-media-bridge` leftovers):**
+  - Replace all references to `remote-media-bridge` across `docs/`, `extension/`, `README.md`, and `AGENTS.md` with `tether`.
+  - Update GitHub Pages URLs to `https://atharvashelkeatwork.github.io/tether/` and repo URLs to `atharvashelkeatwork/tether`.
+- **OpenCode Geometric Icon:**
+  - Create `extension/icon.svg` and `docs/favicon.svg` using the exact pixel-grid paths from `DESIGN.md`.
+  - Wire `icon.svg` in `extension/manifest.json` (`icons` and `action`/`browser_action`) and `favicon.svg` in `docs/index.html`.
+- **AMO Zero-Warning Manifest:**
+  - Set `browser_specific_settings.gecko.id` to `tether@atharvashelkeatwork.github.io` and `strict_min_version` to `"140.0"`.
+  - Set `browser_specific_settings.gecko_android.strict_min_version` to `"142.0"`.
+- **Verification:**
+  - Zero occurrences of `remote-media-bridge` (case-insensitive) in `docs/`, `extension/`, or `README.md`.
+  - Pass `./scripts/verify.sh --final` and write a detailed Conventional Commit message to `.loop-commit-msg`.
